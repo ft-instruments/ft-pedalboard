@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-18
+
 ### Added
 - A *lead test* demo input (picking strengths, a run, a bend with vibrato, chords) and an *Ember Choir* lead rig.
 - *rec DI* in the browser: records the dry input and downloads it as a WAV.
