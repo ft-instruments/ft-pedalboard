@@ -18,7 +18,7 @@ import { StudioComp } from './comp2.ts';
 import { EnvFilter, PitchShift } from './pedals.ts';
 import {
   PARAMS, NPARAMS, PARAM_INDEX, MODULES, NSLOTS, NMODULES, MAX_KNOBS, SLOT_BASE, SLOT_STRIDE, P_INGAIN, P_HEAT, P_VOLUME, P_IFACE,
-  M_NONE, M_GATE, M_COMP, M_GLOW, M_RASP, M_FUZZ, M_AMP, M_EQ, M_CHORUS, M_PHASER, M_TREM, M_ECHO, M_SPRING, M_HALL, M_MUFF, M_BOOST, M_AMP2, M_FLANGER, M_TRANSPARENT, M_METAL, M_AMP3, M_PLATE, M_ROOM, M_WAH, M_VIBE, M_ROTARY, M_OCTAVE, M_AMP4, M_GTONE, M_SDELAY, M_CABIR, M_EQ7, M_COMP2, M_ENVFILTER, M_PITCH, M_AMP_FIRST, isAmp, driveKind, AMP_VOICING_BASE,
+  M_NONE, M_GATE, M_COMP, M_GLOW, M_RASP, M_FUZZ, M_AMP, M_EQ, M_CHORUS, M_PHASER, M_TREM, M_ECHO, M_SPRING, M_HALL, M_MUFF, M_BOOST, M_AMP2, M_FLANGER, M_TRANSPARENT, M_METAL, M_AMP3, M_PLATE, M_ROOM, M_WAH, M_VIBE, M_ROTARY, M_OCTAVE, M_AMP4, M_GTONE, M_SDELAY, M_CABIR, M_EQ7, M_COMP2, M_ENVFILTER, M_PITCH, M_CABINET, M_AMP_FIRST, isAmp, driveKind, AMP_VOICING_BASE,
   fromNorm, type ParamValues,
 } from './params.ts';
 import { dbToGain, Smooth } from './util.ts';
@@ -112,6 +112,7 @@ class Slot {
         case M_VIBE: this.vibe[c].reset(); break;
         case M_GTONE: this.gtone[c].reset(); break;
         case M_EQ: this.eq[c].reset(); break;
+        case M_CABINET: this.cab[c].reset(); break;
       }
     }
     switch (this.type) {
@@ -379,6 +380,17 @@ export class PedalboardEngine {
     }
   }
 
+  /** The speaker of the cabinet unit right after slot `s` (the next unit in the rack, switched on), or -1. */
+  private cabinetAfter(s: number): number {
+    for (let t = s + 1; t < NSLOTS; t++) {
+      const base = SLOT_BASE + t * SLOT_STRIDE, type = Math.round(this.values[base]);
+      if (type === M_NONE) continue;
+      if (type !== M_CABINET || this.values[base + 1] < 0.5) return -1;
+      return Math.round(fromNorm(MODULES[M_CABINET].knobs[0], this.values[base + 2]));
+    }
+    return -1;
+  }
+
   private module(s: number, slot: Slot, L: Float32Array, R: Float32Array, n: number, stereo: boolean, heatMul: number, srcR: number, srcL: number): void {
     const r = slot.real;
     const chans = stereo ? 2 : 1;
@@ -388,9 +400,11 @@ export class PedalboardEngine {
       const legacy = slot.type < M_AMP_FIRST, o = legacy ? 1 : 0;
       const voicing = legacy ? AMP_VOICING_BASE[slot.type] + Math.round(r[0]) : slot.type - M_AMP_FIRST;
       const cab = Math.round(r[o + 7]);
+      // with its own cabinet off, an amp straight into a cabinet unit has that unit's speaker as its load
+      const load = cab > 0 ? cab - 1 : this.cabinetAfter(s);
       for (let c = 0; c < chans; c++) {
         const x = c ? R : L;
-        slot.amp[c].process(x, n, voicing, r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5], r[o + 6], heatMul, cab - 1);
+        slot.amp[c].process(x, n, voicing, r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5], r[o + 6], heatMul, load);
         if (cab > 0) slot.cab[c].process(x, n, cab - 1, r[o + 8]);
         if (!legacy) {
           slot.cut[c].process(x, n, r[9], r[10]);   // the named amps: low cut, high cut, output level
@@ -444,6 +458,15 @@ export class PedalboardEngine {
           slot.drive[c].process(x, n, driveKind(slot.type), r[0], r[1], r[2] + 12, srcR, srcL);   // level: dB under the circuit's output; the drive takes +12 as full
         }
         heat = Math.min(1, Math.log2(1 + slot.drive[0].push) / 5); live = slot.drive[0].peakIn;
+        break;
+      }
+      case M_CABINET: {
+        const g = dbToGain(r[2]);
+        for (let c = 0; c < chans; c++) {
+          const x = c ? R : L;
+          slot.cab[c].process(x, n, Math.round(r[0]), r[1]);
+          for (let i = 0; i < n; i++) x[i] *= g;
+        }
         break;
       }
       case M_EQ:

@@ -42,7 +42,9 @@ export const M_CABIR = 44;
 export const M_NAM = 45;
 export const M_EQ7 = 46, M_COMP2 = 47;
 export const M_ENVFILTER = 48, M_PITCH = 49;
-export const NMODULES = 50;
+/** A cabinet on its own (the amps' cabinets). */
+export const M_CABINET = 50;
+export const NMODULES = 51;
 /** Any amp unit: the four older ones (with a channel knob, hidden from the library) and the fourteen named ones. */
 export const isAmp = (m: number): boolean => m === M_AMP || m === M_AMP2 || m === M_AMP3 || m === M_AMP4 || (m >= M_AMP_FIRST && m <= M_AMP_LAST);
 
@@ -75,6 +77,8 @@ export const AMP4_CHANNELS = ['blackface', 'champ', 'orange', 'brown'];
 export const CAB2_TYPES = [...CAB_TYPES, '4x12 greenback', '1x12 tweed'];
 export const CAB3_TYPES = [...CAB2_TYPES, '4x12 v30'];
 export const CAB4_TYPES = [...CAB3_TYPES, '4x10 blackface', '1x8 small'];
+/** The cabinet unit's list: every cabinet in cab.ts by its index (the amps' list without 'off'). */
+export const CABINET_TYPES = CAB4_TYPES.slice(1);
 export const VIBE_MODES = ['chorus', 'vibrato'];
 export const PHASER_STAGES = ['4', '6', '8'];
 export const TREM_TYPES = ['optical', 'bias', 'harmonic'];
@@ -229,6 +233,10 @@ export const MODULES: ModuleDef[] = [
   { id: 'pitch', name: 'pitch shifter', cat: 'modulation', blurb: 'octaves and harmonies, up or down · blend with your dry note', accent: '#9fd0c4', stereo: false, knobs: [
     K('pitch', 'shift', 'shift', -12, 12, 12, 'int', 'st'), K('pitch', 'fine', 'fine', -50, 50, 0, 'lin', 'ct'),
     K('pitch', 'mix', 'mix', 0, 1, 0.5), K('pitch', 'level', 'level', -12, 12, 0, 'lin', 'dB')] },
+  // appended: a cabinet as a unit of its own. After an amp whose cabinet is off it is that amp's speaker load too
+  { id: 'cabinet', name: 'cabinet', cat: 'amp', blurb: 'a speaker cabinet and its mic: after an amp with its own cabinet off, or after a capture', accent: '#b8956a', stereo: false, knobs: [
+    K('cabinet', 'cab', 'cabinet', 0, CABINET_TYPES.length - 1, 2, 'enum', undefined, CABINET_TYPES), K('cabinet', 'mic', 'mic', 0, 1, 0.3),
+    K('cabinet', 'level', 'level', -18, 18, 0, 'lin', 'dB')] },
 ];
 
 export const MODULE_BY_ID: Record<string, number> = Object.fromEntries(MODULES.map((m, i) => [m.id, i]));
@@ -359,6 +367,8 @@ export function diffValues(values: ParamValues): Partial<ParamValues> {
 }
 
 const gate = (thr = -62, rel?: number): Unit => ({ m: 'gate', v: rel === undefined ? { thr } : { thr, rel } });
+/** The high-gain leads' gate: high enough to shut on a real guitar's hum through an interface. */
+const leadGate = (): Unit => gate(-50, 0.18);
 /** The amp helpers take the older `channel` and return the named amp unit with the same knobs. */
 const ampUnit = (base: number) => (v: Record<string, number>): Unit => { const { channel, ...rest } = v; return { m: AMP_IDS[base + channel], v: rest }; };
 const amp = ampUnit(0);
@@ -391,6 +401,28 @@ export const RIGS: Rig[] = [
   { name: 'Wobble Porch', tag: 'clean', inGain: 7, rack: [gate(),
     amp({ channel: 0, gain: 0.5, bass: 0.45, mid: 0.5, treble: 0.58, presence: 0.45, master: 0.4, cab: 1, mic: 0.3 }),
     { m: 'trem', v: { rate: 4.2, depth: 0.6, shape: 0.25 } }, { m: 'spring', v: { decay: 2.6, mix: 0.25 } }] },
+  // after the rhythm chains of popular community Guitarix presets
+  { name: 'Tidewater', tag: 'clean', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'glow', v: { gain: 0.1, tone: 0.55, level: -3 } },
+    { m: 'amp_blackface', v: { gain: 0.45, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 8, mic: 0.3, level: 16.1 } },
+    { m: 'chorus', v: { rate: 2.5, depth: 0.06, mix: 0.29 } },
+    { m: 'hall', v: { decay: 2.4, mix: 0.18 } }] },
+  { name: 'Salt Flats', tag: 'clean', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'amp_blackface', v: { gain: 0.4, bass: 0.5, mid: 0.55, treble: 0.65, presence: 0.45, sag: 0.35, cab: 8, mic: 0.3, level: 15.9 } },
+    { m: 'chorus', v: { rate: 0.96, depth: 0.06, mix: 0.26 } },
+    { m: 'room', v: { mix: 0.16 } }] },
+  { name: 'Front Step', tag: 'clean', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'amp_tweed', v: { gain: 0.3, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 6, mic: 0.3, level: 18 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.26 } },
+    { m: 'hall', v: { decay: 1.6, mix: 0.14 } }] },
+  { name: 'Lamplight', tag: 'clean', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'amp_clean', v: { gain: 0.35, bass: 0.5, mid: 0.55, treble: 0.5, presence: 0.45, sag: 0.35, cab: 2, mic: 0.3, level: 11.7 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.17 } },
+    { m: 'hall', v: { decay: 2.8, mix: 0.2 } }] },
   // ---------------------------------------------------------------- crunch
   { name: 'Edge of Breakup', tag: 'crunch', rack: [gate(),
     amp({ channel: 0, gain: 0.68, bass: 0.45, mid: 0.5, treble: 0.65, presence: 0.55, master: 0.85, sag: 0.55, cab: 2, mic: 0.35 }),
@@ -411,35 +443,283 @@ export const RIGS: Rig[] = [
     amp({ channel: 3, gain: 0.4, bass: 0.4, mid: 0.4, treble: 0.82, presence: 0.45, master: 0.8, sag: 0.5, cab: 4, mic: 0.3 }),
     { m: 'eq', v: { level: 12 } },
     { m: 'spring', v: { mix: 0.14 } }] },
+  // after the rhythm chains of popular community Guitarix presets
+  { name: 'Tin Roof', tag: 'crunch', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'glow', v: { gain: 0.17, tone: 0.55, level: -3 } },
+    { m: 'amp_tweed', v: { gain: 0.65, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 6, mic: 0.3, level: 16.6 } },
+    { m: 'room', v: { mix: 0.14 } }] },
+  { name: 'Grey Harbour', tag: 'crunch', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'amp_hiwatt', v: { gain: 0.65, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 3, mic: 0.3, level: 11 } },
+    { m: 'room', v: { mix: 0.14 } }] },
+  { name: 'Freight Door', tag: 'crunch', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'rasp', v: { gain: 0.2, tone: 0.55, level: -10 } },
+    { m: 'amp_plexi', v: { gain: 0.45, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 3, mic: 0.3, level: 18 } },
+    { m: 'room', v: { mix: 0.12 } }] },
+  { name: 'Side Street', tag: 'crunch', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'amp_plexi', v: { gain: 0.68, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 5, mic: 0.3, level: 17.8 } },
+    { m: 'room', v: { mix: 0.14 } }] },
+  { name: 'Tin Whistle', tag: 'crunch', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62 } },
+    { m: 'glow', v: { gain: 0.6, tone: 0.55, level: -6 } },
+    { m: 'amp_chime', v: { gain: 0.45, bass: 0.5, mid: 0.55, treble: 0.58, presence: 0.45, sag: 0.35, cab: 4, mic: 0.3, level: 16.5 } },
+    { m: 'room', v: { mix: 0.12 } }] },
   // ---------------------------------------------------------------- lead
-  { name: 'Solo Ridge', tag: 'lead', rack: [gate(), { m: 'glow', v: { gain: 0.54, tone: 0.55, level: 0 } },
-    amp({ channel: 1, gain: 0.42, bass: 0.45, mid: 0.68, treble: 0.75, presence: 0.5, master: 0.55, sag: 0.5, cab: 3, mic: 0.35 }),
-    { m: 'echo', v: { time: 0.42, fb: 0.32, mix: 0.22 } }, { m: 'hall', v: { decay: 2.4, mix: 0.18 } }] },
-  { name: 'Singing Sustain', tag: 'lead', rack: [gate(),
-    amp({ channel: 2, gain: 0.32, bass: 0.42, mid: 0.8, treble: 0.6, presence: 0.45, master: 0.6, sag: 0.6, cab: 3, mic: 0.4 }),
-    { m: 'echo', v: { time: 0.48, fb: 0.38, mix: 0.24, tone: 0.35 } }, { m: 'hall', v: { decay: 3, mix: 0.2 } }] },
-  { name: 'Night Drive', tag: 'lead', rack: [gate(), { m: 'glow', v: { gain: 0.73, tone: 0.4, level: 0 } },
-    amp({ channel: 1, gain: 0.35, bass: 0.5, mid: 0.75, treble: 0.55, master: 0.5, cab: 2, mic: 0.55, presence: 0.5 }),
-    { m: 'echo', v: { time: 0.56, fb: 0.45, mix: 0.28, wow: 0.55, ping: 1 } }, { m: 'hall', v: { decay: 4, mix: 0.22 } }] },
-  { name: 'Violin Swell', tag: 'lead', rack: [gate(-70),
-    amp({ channel: 2, gain: 0.3, bass: 0.35, mid: 0.6, treble: 0.48, presence: 0.4, master: 0.65, cab: 2, mic: 0.7 }),
-    { m: 'echo', v: { time: 0.6, fb: 0.5, mix: 0.3, tone: 0.3 } }, { m: 'hall', v: { decay: 5, mix: 0.3 } }] },
-  { name: 'Phase Lead', tag: 'lead', inGain: 6, rack: [gate(), { m: 'phaser', v: { rate: 0.3, depth: 0.75, fb: 0.5, mix: 0.5 } },
-    amp({ channel: 1, gain: 0.9, bass: 0.48, mid: 0.5, treble: 0.75, presence: 0.7, master: 0.65, sag: 0.5, cab: 3, mic: 0.35 }),
-    { m: 'eq', v: { level: 5.5 } },
-    { m: 'echo', v: { time: 0.38, fb: 0.3, mix: 0.2 } }] },
+  // gain mostly from the drive pedals into a mild amp, the top left open, little chorus. The first twelve follow the chains of community
+  // Guitarix presets (musical-artifacts.com, the musiclab guitarist set); the rest apply the same to one amp each
+  { name: 'Harbour Lights', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.45, tone: 0.5, level: -6 } },
+    { m: 'rasp', v: { gain: 0.6, tone: 0.45, level: -10 } },
+    { m: 'amp_hiwatt', v: { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.45, presence: 0.3, sag: 0.45, cab: 3, mic: 0.45, highcut: 5500, level: 9.8 } },
+    { m: 'eq', v: { lomid: -4, mid: 1.5, treble: -4 } },
+    { m: 'echo', v: { time: 0.44, fb: 0.3, mix: 0.18, tone: 0.4 } },
+    { m: 'hall', v: { decay: 3.1, mix: 0.22 } }] },
+  { name: 'Lighthouse', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.45, tone: 0.55, level: -6 } },
+    { m: 'rasp', v: { gain: 0.6, tone: 0.55, level: -10 } },
+    { m: 'amp_hiwatt', v: { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 9.2 } },
+    { m: 'eq', v: { lomid: -4, mid: 1.5, treble: -1 } },
+    { m: 'echo', v: { time: 0.44, fb: 0.3, mix: 0.18, tone: 0.5 } },
+    { m: 'hall', v: { decay: 3.1, mix: 0.22 } }] },
+  { name: 'Warm Monsoon', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'fuzz', v: { gain: 0.5, tone: 0.45, level: -10 } },
+    { m: 'rasp', v: { gain: 0.4, tone: 0.45, level: -10 } },
+    { m: 'amp_boutique', v: { gain: 0.25, bass: 0.5, mid: 0.65, treble: 0.4, presence: 0.25, sag: 0.5, cab: 5, mic: 0.45, master: 0.55, highcut: 8000, level: 4.8 } },
+    { m: 'eq', v: { bass: 0, lomid: 1, mid: -1, himid: -3, treble: -2 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.3 } },
+    { m: 'hall', v: { decay: 3, mix: 0.2 } }] },
+  { name: 'Neon Letter', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.3, tone: 0.55, level: -3 } },
+    { m: 'rasp', v: { gain: 0.8, tone: 0.45, level: -10 } },
+    { m: 'amp_brown', v: { gain: 0.25, bass: 0.55, mid: 0.6, treble: 0.5, presence: 0.3, sag: 0.5, cab: 3, mic: 0.4, highcut: 8000, level: 17.4 } },
+    { m: 'eq', v: { mid: -2, himid: -1, treble: -1 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.25 } },
+    { m: 'hall', v: { decay: 3, mix: 0.18 } }] },
+  { name: 'Long Summer', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.6, tone: 0.45, level: -6 } },
+    { m: 'muff', v: { gain: 0.8, tone: 0.65, level: -10 } },
+    { m: 'amp_clean', v: { gain: 0.3, bass: 0.45, mid: 0.6, treble: 0.45, presence: 0.3, sag: 0.4, cab: 3, mic: 0.45, highcut: 8000, level: 11.5 } },
+    { m: 'eq', v: { lomid: -4, mid: 2, himid: -2, treble: -1 } },
+    { m: 'chorus', v: { rate: 2.5, depth: 0.06, mix: 0.2 } },
+    { m: 'hall', v: { decay: 2.2, mix: 0.2 } }] },
+  { name: 'Switchblade', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'rasp', v: { gain: 0.5, tone: 0.45, level: -10 } },
+    { m: 'amp_brit800', v: { gain: 0.5, bass: 0.6, mid: 0.55, treble: 0.45, presence: 0.3, sag: 0.5, cab: 3, mic: 0.45, master: 0.55, highcut: 5500, level: 2.3 } },
+    { m: 'eq', v: { mid: -2, himid: -6, treble: -2 } },
+    { m: 'echo', v: { time: 0.1, fb: 0.1, mix: 0.12, tone: 0.45 } },
+    { m: 'hall', v: { decay: 3.1, mix: 0.18 } }] },
+  { name: 'Gold Tooth', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'rasp', v: { gain: 0.85, tone: 0.5, level: -6 } },
+    { m: 'amp_hiwatt', v: { gain: 0.25, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, level: 11.1 } },
+    { m: 'eq', v: { lomid: -1, mid: -2 } },
+    { m: 'chorus', v: { rate: 3.0, depth: 0.06, mix: 0.34 } },
+    { m: 'hall', v: { decay: 4.2, mix: 0.18 } }] },
+  { name: 'Night Market', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'rasp', v: { gain: 0.75, tone: 0.5, level: -6 } },
+    { m: 'amp_boutique', v: { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, master: 0.55, level: 6.6 } },
+    { m: 'eq', v: { mid: -2, himid: -4 } },
+    { m: 'chorus', v: { rate: 2.0, depth: 0.06, mix: 0.23 } },
+    { m: 'hall', v: { decay: 2, mix: 0.17 } }] },
+  { name: 'Glass Tower', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.22, tone: 0.5, level: -3 } },
+    { m: 'rasp', v: { gain: 0.9, tone: 0.5, level: -10 } },
+    { m: 'amp_clean', v: { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 9.8 } },
+    { m: 'eq', v: { bass: 1, lomid: -1, mid: -3 } },
+    { m: 'chorus', v: { rate: 3.0, depth: 0.06, mix: 0.13 } },
+    { m: 'hall', v: { decay: 3.1, mix: 0.2 } }] },
+  { name: 'Slow Thunder', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'muff', v: { gain: 0.75, tone: 0.6, level: -6 } },
+    { m: 'amp_plexi', v: { gain: 0.3, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 16.6 } },
+    { m: 'eq', v: { lomid: 2, himid: -3, treble: 2 } },
+    { m: 'chorus', v: { rate: 3.0, depth: 0.06, mix: 0.13 } },
+    { m: 'hall', v: { decay: 3.6, mix: 0.18 } }] },
+  { name: 'Dockside Swing', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'comp', v: { sustain: 0.5, attack: 0.008, level: 2 } },
+    { m: 'amp_blackface', v: { gain: 0.55, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 8, mic: 0.3, highcut: 8000, level: 15.9 } },
+    { m: 'eq', v: { mid: -4, himid: -3 } },
+    { m: 'chorus', v: { rate: 3.0, depth: 0.06, mix: 0.16 } },
+    { m: 'hall', v: { decay: 2, mix: 0.16 } }] },
+  { name: 'Iron Lantern', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'comp', v: { sustain: 0.6, attack: 0.006, level: 2 } },
+    { m: 'glow', v: { gain: 0.4, tone: 0.5, level: -6 } },
+    { m: 'amp_brit800', v: { gain: 0.4, bass: 0.55, mid: 0.55, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, master: 0.5, level: -1.6 } },
+    { m: 'comp2', v: { thr: -22, ratio: 3, attack: 0.02, release: 0.4, knee: 8, makeup: 4 } },
+    { m: 'eq', v: { himid: -3, treble: -2 } },
+    { m: 'hall', v: { decay: 3.1, mix: 0.18 } }] },
+  { name: 'Ember Choir', tag: 'lead', rack: [leadGate(), { m: 'glow', v: { gain: 0.05, tone: 0.55, level: 0 } },
+    { m: 'amp_hot', v: { gain: 0.14, bass: 0.6, mid: 0.6, treble: 0.55, presence: 0.5, master: 0.55, sag: 0.5, cab: 7, mic: 0.3 } },
+    { m: 'echo', v: { time: 0.42, fb: 0.28, mix: 0.16, tone: 0.45 } }, { m: 'hall', v: { decay: 2.2, mix: 0.12 } }] },
+  { name: 'Copper Sunset', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -54, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.5, tone: 0.55, level: -6 } },
+    { m: 'rasp', v: { gain: 0.35, tone: 0.55, level: -6 } },
+    { m: 'amp_brit800', v: { gain: 0.35, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 1.4, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.38, fb: 0.28, mix: 0.16, tone: 0.4 } },
+    { m: 'plate', v: { decay: 1.6, mix: 0.12 } }] },
+  { name: 'Satellite', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'muff', v: { gain: 0.55, tone: 0.55, level: -6 } },
+    { m: 'amp_hiwatt', v: { gain: 0.35, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, level: 0, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.46, fb: 0.4, mix: 0.24, tone: 0.4 } },
+    { m: 'hall', v: { decay: 3.5, mix: 0.18 } }] },
+  { name: 'Brass Knuckle', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.55, tone: 0.55, level: -6 } },
+    { m: 'amp_brit800', v: { gain: 0.5, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, level: 2.2, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'plate', v: { decay: 1.2, mix: 0.12 } }] },
+  { name: 'Stray Wolf', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.55, tone: 0.55, level: -6 } },
+    { m: 'amp_plexi', v: { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, level: 18 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.14, fb: 0.15, mix: 0.18, tone: 0.45 } },
+    { m: 'plate', v: { decay: 1.4, mix: 0.1 } }] },
+  { name: 'Live Rail', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.4, tone: 0.55, level: -6 } },
+    { m: 'amp_hot', v: { gain: 0.25, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 0.8, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.38, fb: 0.32, mix: 0.2, tone: 0.4 } },
+    { m: 'hall', v: { decay: 2.2, mix: 0.12 } }] },
+  { name: 'Molasses', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.4, tone: 0.55, level: -6 } },
+    { m: 'amp_brown', v: { gain: 0.5, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 3, mic: 0.3, highcut: 8000, level: 18 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'phaser', v: { rate: 0.35, depth: 0.6, fb: 0.35, mix: 0.2 } },
+    { m: 'echo', v: { time: 0.3, fb: 0.25, mix: 0.16, tone: 0.4 } },
+    { m: 'plate', v: { decay: 1.4, mix: 0.1 } }] },
+  { name: 'Silk Road', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.5, tone: 0.55, level: -6 } },
+    { m: 'amp_boutique', v: { gain: 0.55, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 5, mic: 0.3, highcut: 8000, level: 3.5, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'plate', v: { decay: 2.4, mix: 0.22 } }] },
+  { name: 'Porch Preacher', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.45, tone: 0.55, level: -6 } },
+    { m: 'amp_tweed', v: { gain: 0.6, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 6, mic: 0.3, highcut: 8000, level: 16.6 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.33, fb: 0.3, mix: 0.2, tone: 0.35, wow: 0.4 } },
+    { m: 'plate', v: { decay: 1.2, mix: 0.1 } }] },
+  { name: 'Kite Season', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.4, tone: 0.55, level: -6 } },
+    { m: 'rasp', v: { gain: 0.35, tone: 0.55, level: -6 } },
+    { m: 'amp_chime', v: { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 4, mic: 0.3, highcut: 8000, level: 15.9 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.42, fb: 0.35, mix: 0.22, tone: 0.5, ping: 1 } },
+    { m: 'hall', v: { decay: 2.4, mix: 0.14 } }] },
+  { name: 'Midnight Diner', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.5, tone: 0.55, level: -6 } },
+    { m: 'rasp', v: { gain: 0.45, tone: 0.55, level: -6 } },
+    { m: 'amp_blackface', v: { gain: 0.35, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 8, mic: 0.3, highcut: 8000, level: 11 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'spring', v: { decay: 2.4, mix: 0.18 } }] },
+  { name: 'Cold Spring', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.5, tone: 0.55, level: -6 } },
+    { m: 'rasp', v: { gain: 0.4, tone: 0.55, level: -6 } },
+    { m: 'amp_clean', v: { gain: 0.3, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 2, mic: 0.3, highcut: 8000, level: 10.8 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'chorus', v: { rate: 0.5, depth: 0.06, mix: 0.2 } },
+    { m: 'echo', v: { time: 0.4, fb: 0.3, mix: 0.18, tone: 0.4 } },
+    { m: 'hall', v: { decay: 3, mix: 0.18 } }] },
+  { name: 'Tar Pit', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.3, tone: 0.55, level: -6 } },
+    { m: 'amp_rectified', v: { gain: 0.35, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 18, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'echo', v: { time: 0.5, fb: 0.35, mix: 0.2, tone: 0.35 } },
+    { m: 'hall', v: { decay: 2.6, mix: 0.14 } }] },
+  { name: 'Chrome Fang', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.3, tone: 0.55, level: -6 } },
+    { m: 'amp_modern', v: { gain: 0.3, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 7, mic: 0.3, highcut: 8000, level: 0.4, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'sdelay', v: { timeL: 0.375, timeR: 0.5, fbL: 0.3, fbR: 0.3, mix: 0.2 } },
+    { m: 'plate', v: { decay: 1.8, mix: 0.12 } }] },
+  { name: 'Bull Run', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.4, tone: 0.55, level: -6 } },
+    { m: 'amp_orange', v: { gain: 0.45, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.4, sag: 0.45, cab: 5, mic: 0.3, highcut: 8000, level: 18, master: 0.55 } },
+    { m: 'eq', v: { lomid: -2 } },
+    { m: 'room', v: { size: 0.4, decay: 0.6, mix: 0.16 } },
+    { m: 'echo', v: { time: 0.32, fb: 0.22, mix: 0.14, tone: 0.4 } }] },
+  { name: 'Backwater', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'comp', v: { sustain: 0.45, attack: 0.008, level: 2 } },
+    { m: 'glow', v: { gain: 0.3, tone: 0.55, level: -4 } },
+    { m: 'amp_tweed', v: { gain: 0.45, bass: 0.5, mid: 0.65, treble: 0.55, presence: 0.4, sag: 0.55, cab: 6, mic: 0.3, highcut: 8000, level: 14 } },
+    { m: 'spring', v: { decay: 2.2, mix: 0.2 } }] },
+  { name: 'Paper Dragon', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'octave', v: { gain: 0.65, tone: 0.5, level: -8 } },
+    { m: 'amp_plexi', v: { gain: 0.5, bass: 0.5, mid: 0.65, treble: 0.55, presence: 0.4, sag: 0.55, cab: 3, mic: 0.3, highcut: 8000, level: 18 } },
+    { m: 'eq', v: { lomid: -1, treble: -2 } },
+    { m: 'echo', v: { time: 0.34, fb: 0.3, mix: 0.18, tone: 0.45 } },
+    { m: 'room', v: { mix: 0.16 } }] },
+  { name: 'Northern Sky', tag: 'lead', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.3 } },
+    { m: 'comp', v: { sustain: 0.7, attack: 0.01, level: 0 } },
+    { m: 'glow', v: { gain: 0.45, tone: 0.45, level: -6 } },
+    { m: 'rasp', v: { gain: 0.3, tone: 0.45, level: -10 } },
+    { m: 'amp_clean', v: { gain: 0.3, bass: 0.5, mid: 0.65, treble: 0.55, presence: 0.4, sag: 0.55, cab: 2, mic: 0.3, highcut: 8000, level: 8 } },
+    { m: 'sdelay', v: { timeL: 0.45, timeR: 0.6, fbL: 0.4, fbR: 0.4, cross: 0.5, mix: 0.3 } },
+    { m: 'hall', v: { decay: 5, shimmer: 0.25, mix: 0.3 } }] },
   // ---------------------------------------------------------------- heavy
-  { name: 'Riff Engine', tag: 'heavy', rack: [gate(-55), { m: 'glow', v: { gain: 0.04, tone: 0.6, level: 0 } },
-    amp({ channel: 2, gain: 0.72, bass: 0.6, mid: 0.65, treble: 0.5, presence: 0.45, master: 0.5, sag: 0.3, cab: 3, mic: 0.3 })] },
-  { name: 'Tight Chug', tag: 'heavy', rack: [gate(-50, 0.04), { m: 'glow', v: { gain: 0, tone: 0.65, level: 0 } },
-    amp({ channel: 2, gain: 0.76, bass: 0.55, mid: 0.55, treble: 0.82, presence: 0.5, master: 0.55, sag: 0.2, cab: 3, mic: 0.2 }),
+  { name: 'Riff Engine', tag: 'heavy', rack: [gate(-46, 0.06), { m: 'glow', v: { gain: 0.04, tone: 0.6, level: 0 } },
+    amp({ channel: 2, gain: 0.72, bass: 0.6, mid: 0.65, treble: 0.5, presence: 0.4, master: 0.5, sag: 0.3, cab: 3, mic: 0.3, lowcut: 85, highcut: 6500 })] },
+  { name: 'Tight Chug', tag: 'heavy', rack: [gate(-44, 0.04), { m: 'glow', v: { gain: 0, tone: 0.65, level: 0 } },
+    amp({ channel: 2, gain: 0.76, bass: 0.55, mid: 0.55, treble: 0.74, presence: 0.4, master: 0.55, sag: 0.2, cab: 3, mic: 0.2, lowcut: 90, highcut: 6500 }),
     { m: 'eq', v: { lomid: -3, himid: 2 } }] },
-  { name: 'Wall of Stacks', tag: 'heavy', rack: [gate(-56), { m: 'rasp', v: { gain: 0.45, tone: 0.45, level: -6 } },
-    amp({ channel: 2, gain: 0.3, bass: 0.65, mid: 0.7, treble: 0.75, master: 0.55, sag: 0.45, cab: 3, mic: 0.45, presence: 0.5 }),
+  { name: 'Wall of Stacks', tag: 'heavy', rack: [gate(-46, 0.06), { m: 'rasp', v: { gain: 0.45, tone: 0.45, level: -6 } },
+    amp({ channel: 2, gain: 0.3, bass: 0.65, mid: 0.7, treble: 0.75, master: 0.55, sag: 0.45, cab: 3, mic: 0.45, presence: 0.4, lowcut: 80, highcut: 6500 }),
     { m: 'hall', v: { decay: 1.2, size: 0.4, mix: 0.1 } }] },
-  { name: 'Doom Hall', tag: 'heavy', rack: [gate(-58),
-    amp({ channel: 2, gain: 0.6, bass: 0.75, mid: 0.6, treble: 0.6, presence: 0.25, master: 0.45, sag: 0.7, cab: 3, mic: 0.6 }),
+  { name: 'Doom Hall', tag: 'heavy', rack: [gate(-48, 0.12),
+    amp({ channel: 2, gain: 0.6, bass: 0.75, mid: 0.6, treble: 0.6, presence: 0.25, master: 0.45, sag: 0.7, cab: 3, mic: 0.6, lowcut: 60, highcut: 6000 }),
     { m: 'hall', v: { decay: 4.5, mix: 0.2, tone: 0.3 } }] },
+  // after popular community Guitarix presets
+  { name: 'Anvil', tag: 'heavy', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -50, rel: 0.08 } },
+    { m: 'glow', v: { gain: 0.05, tone: 0.55, level: 0 } },
+    { m: 'amp_modern', v: { gain: 0.55, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 7, mic: 0.3, level: -5.2 } },
+    { m: 'eq', v: { mid: -2, himid: 2, treble: 2 } }] },
+  { name: 'Gravedigger', tag: 'heavy', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -50, rel: 0.1 } },
+    { m: 'glow', v: { gain: 0.1, tone: 0.45, level: -2 } },
+    { m: 'amp_rectified', v: { gain: 0.6, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 7, mic: 0.3, level: 14.8 } },
+    { m: 'room', v: { mix: 0.08 } }] },
+  { name: 'Foundry', tag: 'heavy', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -50, rel: 0.1 } },
+    { m: 'rasp', v: { gain: 0.65, tone: 0.5, level: -8 } },
+    { m: 'amp_hiwatt', v: { gain: 0.35, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 3, mic: 0.3, level: 10.2 } },
+    { m: 'eq', v: { lomid: -3 } },
+    { m: 'room', v: { mix: 0.1 } }] },
+  { name: 'Black Sail', tag: 'heavy', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -50, rel: 0.1 } },
+    { m: 'rasp', v: { gain: 0.45, tone: 0.5, level: -8 } },
+    { m: 'amp_brit800', v: { gain: 0.7, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 7, mic: 0.3, level: -4.5 } },
+    { m: 'eq', v: { lomid: -2 } }] },
   // ---------------------------------------------------------------- fuzz
   { name: 'Sputter', tag: 'fuzz', rack: [{ m: 'fuzz', v: { gain: 0.6, tone: 0.55, level: -27 } },
     amp({ channel: 0, gain: 0.4, bass: 0.5, mid: 0.75, treble: 0.7, master: 0.3, cab: 2, mic: 0.35, presence: 0.6 })] },
@@ -452,6 +732,25 @@ export const RIGS: Rig[] = [
   { name: 'Fuzz Wobble', tag: 'fuzz', rack: [{ m: 'fuzz', v: { gain: 0.75, tone: 0.5, level: -23 } },
     amp({ channel: 0, gain: 0.3, bass: 0.5, mid: 0.7, treble: 0.7, master: 0.6, cab: 1, mic: 0.4, presence: 0.6 }),
     { m: 'trem', v: { rate: 6.5, depth: 0.7, shape: 0.8 } }, { m: 'spring', v: { mix: 0.18 } }] },
+  // after popular community Guitarix presets
+  { name: 'Earthmover', tag: 'fuzz', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.2 } },
+    { m: 'fuzz', v: { gain: 0.85, tone: 0.5, level: -10 } },
+    { m: 'amp_plexi', v: { gain: 0.4, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 3, mic: 0.3, level: 17.9 } },
+    { m: 'room', v: { mix: 0.12 } }] },
+  { name: 'Marigold', tag: 'fuzz', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.25 } },
+    { m: 'fuzz', v: { gain: 0.8, tone: 0.45, level: -10 } },
+    { m: 'rasp', v: { gain: 0.3, tone: 0.45, level: -10 } },
+    { m: 'amp_boutique', v: { gain: 0.3, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 5, mic: 0.3, level: 0.7 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.19 } },
+    { m: 'hall', v: { decay: 2, mix: 0.14, shimmer: 0 } }] },
+  { name: 'Velvet Wasp', tag: 'fuzz', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -52, rel: 0.25 } },
+    { m: 'muff', v: { gain: 0.85, tone: 0.55, level: -10 } },
+    { m: 'amp_blackface', v: { gain: 0.35, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 4, mic: 0.3, level: 14.2 } },
+    { m: 'chorus', v: { rate: 3, depth: 0.06, mix: 0.3 } },
+    { m: 'room', v: { mix: 0.14 } }] },
   // ---------------------------------------------------------------- ambient
   { name: 'Tape Ghosts', tag: 'ambient', inGain: 11, rack: [gate(),
     amp({ channel: 0, gain: 0.5, treble: 0.45, master: 0.35, cab: 2, mic: 0.55 }),
@@ -467,24 +766,28 @@ export const RIGS: Rig[] = [
     { m: 'phaser', v: { rate: 0.12, depth: 0.8, fb: 0.3, stages: 2, spread: 1, mix: 0.5 } },
     { m: 'chorus', v: { rate: 0.25, depth: 0.7, mix: 0.4 } }, { m: 'echo', v: { time: 0.62, fb: 0.5, mix: 0.3, ping: 1, wow: 0.5 } },
     { m: 'hall', v: { decay: 7, size: 0.9, mix: 0.4, shimmer: 0.5 } }] },
+  { name: 'Frost Choir', tag: 'ambient', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62, rel: 0.3 } },
+    { m: 'comp', v: { sustain: 0.7, attack: 0.012 } },
+    { m: 'amp_blackface', v: { gain: 0.35, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 8, mic: 0.3, level: 12 } },
+    { m: 'pitch', v: { shift: 12, mix: 0.22 } },
+    { m: 'sdelay', v: { timeL: 0.5, timeR: 0.66, fbL: 0.45, fbR: 0.45, cross: 0.5, mix: 0.3 } },
+    { m: 'hall', v: { decay: 7, mix: 0.4, shimmer: 0.35 } }] },
+  { name: 'Undertow', tag: 'ambient', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62, rel: 0.3 } },
+    { m: 'amp_clean', v: { gain: 0.4, bass: 0.55, mid: 0.5, treble: 0.45, presence: 0.45, sag: 0.3, cab: 2, mic: 0.3, level: 11.3 } },
+    { m: 'trem', v: { rate: 3.2, depth: 0.5 } },
+    { m: 'sdelay', v: { timeL: 0.62, timeR: 0.47, fbL: 0.5, fbR: 0.5, cross: 0.7, mod: 0.35, tone: 0.3, mix: 0.35 } },
+    { m: 'hall', v: { decay: 6, mix: 0.32, shimmer: 0 } }] },
+  { name: 'Moth Light', tag: 'ambient', inGain: -6, rack: [
+    { m: 'gate', v: { thr: -62, rel: 0.3 } },
+    { m: 'glow', v: { gain: 0.2, tone: 0.45, level: -4 } },
+    { m: 'amp_tweed', v: { gain: 0.35, bass: 0.55, mid: 0.5, treble: 0.55, presence: 0.45, sag: 0.3, cab: 1, mic: 0.3, level: 11.3 } },
+    { m: 'vibe', v: { rate: 1.1, depth: 0.6 } },
+    { m: 'echo', v: { time: 0.55, fb: 0.5, mix: 0.3, tone: 0.35, wow: 0.45 } },
+    { m: 'plate', v: { decay: 4, mix: 0.28 } }] },
   // ---------------------------------------------------------------- pickup-matched rigs
-  // The first three are voiced for a single coil (a strat): a little more input than the demo guitar's humbucker needs, and the guitar tone module first, rolled back like the tone knob. With a humbucker, take the input knob to 0.
-  // a singing, smooth lead on a pushed plexi: the tape echo goes in front of the drive (fast playing squashes the repeats, held notes let them bloom), a tube overdrive with its tone low, the brown channel (a plexi on a variac, so it sags and compresses) with the treble and presence nearly off, the compressor after the amp, an EQ rounding the top, a light chorus and a small plate. Play the bridge pickup with the guitar's tone at 6 or 7.
-  { name: 'Copper Kite', tag: 'lead', inGain: 2, rack: [{ m: 'gtone', v: { tone: 0.51 } }, gate(),
-    { m: 'echo', v: { time: 0.4, fb: 0.22, mix: 0.3, tone: 0.5, wow: 0.15 } },
-    { m: 'glow', v: { gain: 0.54, tone: 0.25, level: 0 } },
-    amp4({ channel: 3, gain: 0.42, bass: 0.5, mid: 0.75, treble: 0.5, presence: 0.2, master: 0.3, sag: 0.6, cab: 3, mic: 0.35 }),
-    { m: 'comp', v: { sustain: 0.5, attack: 0.01, release: 0.3, blend: 0.9 } },
-    { m: 'eq', v: { bass: 2, lomid: 2.5, mid: 1, treble: -3, level: -2 } },
-    { m: 'chorus', v: { rate: 0.45, depth: 0.3, mix: 0.2, tone: 0.6 } },
-    { m: 'plate', v: { decay: 1.4, tone: 0.55, mix: 0.12 } }] },
-  // a long, sustained, creamy lead: a compressor into a fat muff into a big, tight amp that does the compressing, the mids put back with an EQ, a slow echo and a big hall (flanger waiting, bypassed)
-  { name: 'Slow Ember', tag: 'lead', inGain: 2, rack: [{ m: 'gtone', v: { tone: 0.51 } }, gate(-58), { m: 'comp', v: { sustain: 0.55, attack: 0.006, release: 0.3, level: 2 } },
-    { m: 'muff', v: { gain: 0.4, tone: 0.38, level: -8 } },
-    amp2({ channel: 1, gain: 0.3, bass: 0.5, mid: 0.8, treble: 0.62, presence: 0.6, master: 0.5, sag: 0.45, cab: 5, mic: 0.4 }),
-    { m: 'eq', v: { lomid: 2, mid: 3, treble: -1 } },
-    { m: 'flanger', off: true, v: { rate: 0.2, depth: 0.6, manual: 0.4, regen: 0.5, mix: 0.45 } },
-    { m: 'echo', v: { time: 0.42, fb: 0.28, mix: 0.22, tone: 0.4, wow: 0.2 } }, { m: 'hall', v: { decay: 3.5, size: 0.7, mix: 0.2, tone: 0.45 } }] },
+  // These are voiced for a single coil (a strat): a little more input than the demo guitar's humbucker needs, and the guitar tone module first, rolled back like the tone knob. With a humbucker, take the input knob to 0.
   // a tight, dry, compressed clean for funky rhythm: slow attack so the pick cluck gets through, a hi-watt on the edge, a hint of room
   { name: 'Chalk Line', tag: 'clean', inGain: 2, rack: [{ m: 'gtone', v: { tone: 0.51 } }, gate(-60, 0.05), { m: 'comp', v: { sustain: 0.6, attack: 0.012, release: 0.12, level: -2 } },
     amp2({ channel: 1, gain: 0.3, bass: 0.4, mid: 0.5, treble: 0.45, presence: 0.4, master: 0.45, sag: 0.2, cab: 3, mic: 0.3 }),
@@ -496,18 +799,14 @@ export const RIGS: Rig[] = [
     amp2({ channel: 0, gain: 0.38, bass: 0.5, mid: 0.75, treble: 0.65, presence: 0.55, master: 0.6, sag: 0.6, cab: 6, mic: 0.4 }),
     { m: 'room', v: { size: 0.35, decay: 0.45, mix: 0.16 } }] },
   // a tight modern chug: a distortion used as a booster in front of a four-stage amp and a v30 cabinet
-  { name: 'Iron Orchard', tag: 'heavy', rack: [gate(-52, 0.04), { m: 'metal', v: { gain: 0.3, tone: 0.45, level: -7 } },
-    amp3({ channel: 2, gain: 0.3, bass: 0.45, mid: 0.6, treble: 0.68, presence: 0.22, master: 0.6, sag: 0.35, cab: 7, mic: 0.3 }),
+  { name: 'Iron Orchard', tag: 'heavy', rack: [gate(-44, 0.04), { m: 'metal', v: { gain: 0.3, tone: 0.45, level: -7 } },
+    amp3({ channel: 2, gain: 0.3, bass: 0.45, mid: 0.6, treble: 0.68, presence: 0.22, master: 0.6, sag: 0.35, cab: 7, mic: 0.3, lowcut: 90, highcut: 6500 }),
     { m: 'room', v: { size: 0.25, decay: 0.35, mix: 0.1 } }] },
   // funk: a compressor, then a wah that the pick plays, into a clean hi-watt and a short plate
   { name: 'Pocket Wah', tag: 'clean', rack: [gate(-60, 0.05), { m: 'comp', v: { sustain: 0.5, attack: 0.012, release: 0.15, level: 0 } },
     { m: 'wah', v: { pos: 0.5, auto: 0.8, reson: 0.55, level: -5 } },
     amp2({ channel: 1, gain: 0.4, bass: 0.4, mid: 0.55, treble: 0.55, presence: 0.5, master: 0.45, sag: 0.2, cab: 3, mic: 0.3 }),
     { m: 'plate', v: { decay: 0.9, tone: 0.6, mix: 0.1 } }] },
-  // classic rock lead: an overdrive pushing a brit 800, a slapback-ish echo and a plate
-  { name: 'Slate Roof', tag: 'lead', rack: [{ m: 'gtone', v: { tone: 0.51 } }, gate(), { m: 'transparent', v: { gain: 0.2, tone: 0.6, level: -9.5 } },
-    amp3({ channel: 0, gain: 0.4, bass: 0.45, mid: 0.6, treble: 0.65, presence: 0.58, master: 0.5, sag: 0.4, cab: 5, mic: 0.35 }),
-    { m: 'echo', v: { time: 0.38, fb: 0.25, mix: 0.16 } }, { m: 'plate', v: { decay: 1.6, tone: 0.65, mix: 0.16 } }] },
   // a slow flanger and a ping-pong echo into a long plate
   { name: 'Glass Tide', tag: 'ambient', rack: [gate(), { m: 'transparent', v: { gain: 0.15, tone: 0.5, level: -14 } },
     amp2({ channel: 2, gain: 0.3, bass: 0.4, mid: 0.5, treble: 0.5, master: 0.4, cab: 5, mic: 0.3 }),
@@ -531,21 +830,7 @@ export const RIGS: Rig[] = [
     amp4({ channel: 0, gain: 0.4, bass: 0.45, mid: 0.5, treble: 0.4, presence: 0.3, master: 0.45, sag: 0.15, cab: 8, mic: 0.3 }),
     { m: 'sdelay', v: { timeL: 0.375, timeR: 0.5, fbL: 0.35, fbR: 0.4, cross: 0.35, tone: 0.5, mod: 0.2, mix: 0.3 } },
     { m: 'plate', v: { decay: 2.6, tone: 0.6, mix: 0.22 } }] },
-  // fitted to a recording of a strat's neck pickup through a favourite Logic preset: a dark, mid-forward, sustained tone (little above 4 kHz). A hi-watt, the gain up, the treble and presence nearly off and a 3.6 kHz high cut; the low cut at 80 Hz (it was 220 Hz, which left 82-110 Hz 14-19 dB down: thin by design) with the bass up, and the master set so the power stage works (sustain). No compressor, so the pick attack stays open. The stereo delay and the room are on top of the dry tone
-  { name: 'Neck Glow', tag: 'lead', inGain: 6, rack: [{ m: 'gtone', v: { tone: 0.44 } }, gate(),
-    amp2({ channel: 1, gain: 1, bass: 0.55, mid: 0.65, treble: 0.1, presence: 0.1, master: 0.35, sag: 0.45, cab: 6, mic: 0.3, lowcut: 80, highcut: 3600 }),
-    { m: 'sdelay', v: { timeL: 0.375, timeR: 0.5, fbL: 0.3, fbR: 0.3, cross: 0.3, tone: 0.4, mod: 0.15, mix: 0.2 } },
-    { m: 'room', v: { size: 0.4, decay: 0.5, mix: 0.14 } }] },
   // ---------------------------------------------------------------- after famous tones (the pickup is a single coil unless the note says otherwise)
-  // the neck pickup into a boosted Mesa Boogie, smooth and singing with lots of sustain, a slow echo and a big hall
-  { name: 'Amber Sky', tag: 'lead', inGain: 1, rack: [{ m: 'gtone', v: { tone: 0.55 } }, gate(-60), { m: 'comp', v: { sustain: 0.35, attack: 0.012, release: 0.3 } },
-    amp2({ channel: 2, gain: 0.69, bass: 0.42, mid: 0.65, treble: 0.5, presence: 0.5, master: 0.5, sag: 0.4, cab: 3, mic: 0.35 }),
-    { m: 'echo', v: { time: 0.46, fb: 0.3, mix: 0.2, tone: 0.4, wow: 0.15 } }, { m: 'hall', v: { decay: 3, size: 0.7, mix: 0.2, tone: 0.5 } }] },
-  // a Big Muff into a Hiwatt, the mids lifted, a dotted echo and a hall
-  { name: 'Pewter Hymn', tag: 'lead', inGain: 1, rack: [{ m: 'gtone', v: { tone: 0.61 } }, gate(-58), { m: 'muff', v: { gain: 0.55, tone: 0.38, level: -8 } },
-    amp2({ channel: 1, gain: 0.3, bass: 0.42, mid: 0.6, treble: 0.55, presence: 0.45, master: 0.5, sag: 0.3, cab: 3, mic: 0.3 }),
-    { m: 'eq', v: { lomid: 1.5, mid: 2, himid: 1 } },
-    { m: 'echo', v: { time: 0.44, fb: 0.35, mix: 0.22, tone: 0.45, wow: 0.2 } }, { m: 'hall', v: { decay: 3.5, size: 0.8, mix: 0.22, tone: 0.5 } }] },
   // a fuzz first in the rack so it loads the pickup, then a cranked plexi and a short spring (roll the guitar's volume back to clean it)
   { name: 'Violet Smoke', tag: 'fuzz', inGain: 1.2, rack: [{ m: 'fuzz', v: { gain: 0.65, tone: 0.55, level: -23 } }, { m: 'gtone', v: { tone: 0.66 } },
     amp({ channel: 1, gain: 0.3, bass: 0.42, mid: 0.65, treble: 0.7, presence: 0.55, master: 0.78, sag: 0.45, cab: 3, mic: 0.3 }),
@@ -555,11 +840,6 @@ export const RIGS: Rig[] = [
   { name: 'Low Water', tag: 'crunch', inGain: 3, rack: [{ m: 'gtone', v: { tone: 0.63 } }, gate(-62), { m: 'glow', v: { gain: 0.48, tone: 0.55, level: -4 } },
     amp4({ channel: 0, gain: 0.45, bass: 0.42, mid: 0.55, treble: 0.55, presence: 0.4, master: 0.55, sag: 0.4, cab: 8, mic: 0.3 }),
     { m: 'spring', v: { decay: 2, mix: 0.2 } }] },
-  // Van Halen's brown sound: a plexi on a variac, a phaser and an echo (the flanger is waiting, bypassed)
-  { name: 'Bronze Ladder', tag: 'lead', inGain: 6, rack: [gate(-56), { m: 'phaser', v: { rate: 0.5, depth: 0.7, fb: 0.35, mix: 0.4 } },
-    amp4({ channel: 3, gain: 0.55, bass: 0.42, mid: 0.65, treble: 0.65, presence: 0.5, master: 0.65, sag: 0.5, cab: 3, mic: 0.3 }),
-    { m: 'flanger', off: true, v: { rate: 0.2, depth: 0.7, manual: 0.35, regen: 0.55, mix: 0.45 } },
-    { m: 'echo', v: { time: 0.32, fb: 0.28, mix: 0.18, tone: 0.5 } }, { m: 'plate', v: { decay: 1.8, tone: 0.65, mix: 0.16 } }] },
   // a chiming AC30 and a dotted-eighth delay on one side, a quarter on the other
   { name: 'Dotted Light', tag: 'clean', inGain: 1.2, rack: [{ m: 'gtone', v: { tone: 1 } }, gate(-62), { m: 'comp', v: { sustain: 0.35, attack: 0.01, release: 0.25, level: 1 } },
     amp({ channel: 3, gain: 0.3, bass: 0.42, mid: 0.5, treble: 0.65, presence: 0.55, master: 0.6, sag: 0.3, cab: 4, mic: 0.2 }),
@@ -568,15 +848,6 @@ export const RIGS: Rig[] = [
   { name: 'Soft Gravel', tag: 'clean', inGain: 1.2, rack: [{ m: 'gtone', v: { tone: 0.66 } }, gate(-64), { m: 'comp', v: { sustain: 0.45, attack: 0.012, release: 0.2, level: 1 } },
     amp4({ channel: 0, gain: 0.55, bass: 0.42, mid: 0.5, treble: 0.5, presence: 0.4, master: 0.5, sag: 0.25, cab: 8, mic: 0.3 }),
     { m: 'spring', v: { decay: 1.8, mix: 0.14 } }] },
-  // the neck humbucker with the tone knob almost off into a hot plexi, thick and vocal
-  { name: 'Rain Voice', tag: 'lead', inGain: 1, rack: [{ m: 'gtone', v: { tone: 0 } }, gate(-60), { m: 'comp', v: { sustain: 0.4, attack: 0.01, release: 0.3 } },
-    amp({ channel: 2, gain: 0.3, bass: 0.42, mid: 0.75, treble: 0.7, presence: 0.6, master: 0.6, sag: 0.4, cab: 3, mic: 0.4 }),
-    { m: 'spring', v: { decay: 1.8, mix: 0.12 } }] },
-  // a lead for a single coil (a strat): the classic boost-into-a-Marshall recipe. The overdrive keeps the lows tight and puts a mid hump in front; the 800 sits at moderate gain so soft notes still sing and hard ones don't fizz; the EQ adds body at 200-400 Hz; echo and hall behind. Chosen by search for saturation at both a weak and a strong note, body under 300 Hz, a lift near 3 kHz and little at 5 kHz
-  { name: 'Quicksilver', tag: 'lead', inGain: 4, rack: [gate(-60), { m: 'glow', v: { gain: 0.48, tone: 0.5, level: 0 } },
-    amp3({ channel: 0, gain: 0.34, bass: 0.5, mid: 0.6, treble: 0.5, presence: 0.5, master: 0.55, sag: 0.4, cab: 5, mic: 0.35 }),
-    { m: 'eq', v: { lomid: 2 } },
-    { m: 'echo', v: { time: 0.38, fb: 0.3, mix: 0.2, tone: 0.45, wow: 0.15 } }, { m: 'hall', v: { decay: 2.4, size: 0.6, mix: 0.16, tone: 0.5 } }] },
   // funk: the envelope filter in front of a clean amp, so the quack follows the pick
   { name: 'Quack Shop', tag: 'clean', inGain: 14, rack: [gate(), { m: 'comp', v: { sustain: 0.5, attack: 0.004 } },
     { m: 'envfilter', v: { sens: 0.5, freq: 140, range: 4, reson: 0.65, decay: 0.12, type: 1, dir: 0, level: 8 } },
@@ -585,5 +856,20 @@ export const RIGS: Rig[] = [
   { name: 'Twelve Strings', tag: 'ambient', inGain: 7, rack: [gate(), { m: 'pitch', v: { shift: 12, mix: 0.4, level: 0 } },
     amp({ channel: 0, gain: 0.3, bass: 0.42, mid: 0.4, treble: 0.62, presence: 0.55, master: 0.35, cab: 2, mic: 0.25 }),
     { m: 'hall', v: { decay: 2.8, size: 0.6, mix: 0.25, tone: 0.5 } }] },
+  // a fuzzy doom stack: a rat-style distortion into an orange stack with the master up, so the power tubes sag and the lows stay fat; a small room
+  { name: 'Slag Heap', tag: 'heavy', rack: [gate(-46, 0.1), { m: 'rasp', v: { gain: 0.5, tone: 0.4, level: -6 } },
+    { m: 'amp_orange', v: { gain: 0.55, bass: 0.62, mid: 0.65, treble: 0.5, presence: 0.2, master: 0.5, sag: 0.65, cab: 5, mic: 0.5, lowcut: 55, highcut: 6000, level: 10 } },
+    { m: 'eq', v: { level: 8.5 } }, { m: 'room', v: { size: 0.3, decay: 0.4, mix: 0.1 } }] },
+  // eighties thrash: a distortion as a tight booster into a brit 800, a v30 cabinet, scooped mids and a fast gate
+  { name: 'Thrash Wire', tag: 'heavy', rack: [gate(-44, 0.04), { m: 'metal', v: { gain: 0.18, tone: 0.5, level: -8 } },
+    { m: 'amp_brit800', v: { gain: 0.6, bass: 0.5, mid: 0.4, treble: 0.7, presence: 0.4, master: 0.55, sag: 0.2, cab: 7, mic: 0.3, lowcut: 90, highcut: 7000, level: 0.9 } }] },
+  // a big modern American rhythm: the rectified amp with its mids scooped and the cabinet's low hump cut away
+  { name: 'Cinder Block', tag: 'heavy', rack: [gate(-46, 0.05), { m: 'glow', v: { gain: 0, tone: 0.6, level: 0 } },
+    { m: 'amp_rectified', v: { gain: 0.5, bass: 0.6, mid: 0.35, treble: 0.6, presence: 0.4, master: 0.45, sag: 0.55, cab: 7, mic: 0.35, lowcut: 85, highcut: 6500, level: 10 } },
+    { m: 'eq', v: { lomid: -2, himid: 2, level: 8.4 } }] },
+  // post-metal: heavy chords that bloom: a modern high-gain amp, a long ping-pong echo and a very big hall with its highs rolled off
+  { name: 'Glass Cathedral', tag: 'heavy', rack: [gate(-48, 0.12), { m: 'glow', v: { gain: 0.1, tone: 0.5, level: -2 } },
+    { m: 'amp_modern', v: { gain: 0.45, bass: 0.55, mid: 0.6, treble: 0.5, presence: 0.3, master: 0.45, sag: 0.5, cab: 7, mic: 0.45, lowcut: 75, highcut: 6000, level: -2.4 } },
+    { m: 'sdelay', v: { timeL: 0.42, timeR: 0.63, fbL: 0.4, fbR: 0.35, cross: 0.3, tone: 0.35, mod: 0.2, mix: 0.25 } }, { m: 'hall', v: { decay: 5, size: 0.8, mix: 0.3, tone: 0.35 } }] },
 ];
 

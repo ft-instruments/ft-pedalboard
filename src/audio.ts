@@ -3,7 +3,7 @@
 // the built-in demo guitar, or a file you drop in.
 
 import workletUrl from './worklet/processor.ts?worker&url';
-import { SRC_LIVE, SRC_DEMO, SRC_FILE, type WorkletMessage, type WorkletStats } from './worklet/protocol.ts';
+import { SRC_LIVE, SRC_DEMO, SRC_FILE, type WorkletMessage, type WorkletStats, type WorkletDI } from './worklet/protocol.ts';
 
 export { SRC_LIVE, SRC_DEMO, SRC_FILE };
 
@@ -16,6 +16,8 @@ export class Board {
   private source: MediaStreamAudioSourceNode | null = null;
   private inputLatency = 0;
   public onStats: ((s: WorkletStats) => void) | null = null;
+  private chunks: Float32Array[] = [];
+  private finish: ((wav: Blob) => void) | null = null;
 
   get running(): boolean { return this.ctx?.state === 'running'; }
   get sampleRate(): number { return this.ctx?.sampleRate ?? 48000; }
@@ -31,7 +33,13 @@ export class Board {
         channelCountMode: 'explicit',
         outputChannelCount: [2],
       });
-      this.node.port.onmessage = (e: MessageEvent<WorkletStats>) => { if (e.data?.type === 'stats') this.onStats?.(e.data); };
+      this.node.port.onmessage = (e: MessageEvent<WorkletStats | WorkletDI>) => {
+        if (e.data?.type === 'stats') this.onStats?.(e.data);
+        else if (e.data?.type === 'di') {
+          this.chunks.push(e.data.data);
+          if (e.data.done) { this.finish?.(floatWav(this.chunks, this.sampleRate)); this.finish = null; this.chunks = []; }
+        }
+      };
       this.node.connect(this.ctx.destination);
     }
     if (this.ctx.state !== 'running') await this.ctx.resume();
@@ -39,6 +47,13 @@ export class Board {
 
   async suspend(): Promise<void> {
     if (this.ctx?.state === 'running') await this.ctx.suspend();
+  }
+
+  /** Start keeping the dry input. */
+  record(): void { this.chunks = []; this.send({ type: 'record', on: true }); }
+  /** Stop, and get what came in as a mono 32-bit float WAV. */
+  stopRecording(): Promise<Blob> {
+    return new Promise((done) => { this.finish = done; this.send({ type: 'record', on: false }); });
   }
 
   /** Round trip as far as the browser reports it, ms. */
@@ -111,4 +126,16 @@ export class Board {
   setSource(kind: number, pattern = 0): void { this.send({ type: 'source', kind, pattern }); }
   setChannel(value: number): void { this.send({ type: 'channel', value }); }
   mute(value: boolean): void { this.send({ type: 'mute', value }); }
+}
+
+/** Mono 32-bit float WAV: the samples exactly as the interface delivered them. */
+function floatWav(chunks: Float32Array[], rate: number): Blob {
+  const n = chunks.reduce((s, c) => s + c.length, 0);
+  const h = new DataView(new ArrayBuffer(44));
+  const text = (at: number, t: string) => { for (let i = 0; i < t.length; i++) h.setUint8(at + i, t.charCodeAt(i)); };
+  text(0, 'RIFF'); h.setUint32(4, 36 + n * 4, true); text(8, 'WAVEfmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 3, true); h.setUint16(22, 1, true);
+  h.setUint32(24, rate, true); h.setUint32(28, rate * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 32, true);
+  text(36, 'data'); h.setUint32(40, n * 4, true);
+  return new Blob([h.buffer, ...(chunks as Float32Array<ArrayBuffer>[])], { type: 'audio/wav' });
 }

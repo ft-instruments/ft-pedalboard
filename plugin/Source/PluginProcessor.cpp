@@ -289,7 +289,7 @@ void PedalboardProcessor::setStateInformation(const void* data, int sizeInBytes)
   setPresetName(state.getProperty("preset").toString());
   currentProgram = state.getProperty("program", 0);
   sourceKind = juce::jlimit(0, 1, (int)state.getProperty("source", 0));
-  demoPattern = juce::jlimit(0, 2, (int)state.getProperty("pattern", 0));
+  demoPattern = juce::jlimit(0, 3, (int)state.getProperty("pattern", 0));
   inputChannel = juce::jlimit(0, 2, (int)state.getProperty("channel", 0));
   editorW = (int)state.getProperty("editorW", 0);
   editorH = (int)state.getProperty("editorH", 0);

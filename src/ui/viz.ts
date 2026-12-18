@@ -12,10 +12,11 @@ import { ToneStack } from '../dsp/tonestack.ts';
 import { ampStack, ampStages } from '../dsp/amp.ts';
 import { Eq, Eq7 } from '../dsp/eq.ts';
 import { Biquad } from '../dsp/util.ts';
+import { Cab } from '../dsp/cab.ts';
 import {
   M_GATE, M_COMP, M_COMP2, M_EQ7, M_GLOW, M_RASP, M_FUZZ, M_AMP, M_EQ, M_CHORUS, M_PHASER, M_TREM, M_ECHO, M_SPRING, M_HALL,
-  M_MUFF, M_BOOST, M_AMP2, M_FLANGER, M_TRANSPARENT, M_METAL, M_AMP3, M_PLATE, M_ROOM, M_WAH, M_VIBE, M_ROTARY, M_OCTAVE, M_GTONE, M_SDELAY, M_ENVFILTER, M_PITCH, M_AMP_FIRST, isAmp,
-  CAB_TYPES, CAB2_TYPES, CAB3_TYPES, CAB4_TYPES, AMP_VOICING_BASE, driveKind,
+  M_MUFF, M_BOOST, M_AMP2, M_FLANGER, M_TRANSPARENT, M_METAL, M_AMP3, M_PLATE, M_ROOM, M_WAH, M_VIBE, M_ROTARY, M_OCTAVE, M_GTONE, M_SDELAY, M_ENVFILTER, M_PITCH, M_CABINET, M_AMP_FIRST, isAmp,
+  CABINET_TYPES, CAB_TYPES, CAB2_TYPES, CAB3_TYPES, CAB4_TYPES, AMP_VOICING_BASE, driveKind,
 } from '../dsp/params.ts';
 import { heatColour } from './spine.ts';
 
@@ -79,6 +80,8 @@ export class ModuleViz {
   private eq = new Eq(FS);
   private eq7 = new Eq7(FS);
   private eq2 = new Biquad();
+  /** The cabinet unit's response (built on first use). */
+  private cab: Cab | null = null;
   private dot = 0;
 
   constructor(private canvas: HTMLCanvasElement, private type: number) {}
@@ -154,6 +157,16 @@ export class ModuleViz {
         this.eq7.set(k);
         grid(ctx, 6, w - 6, h);
         curve(ctx, accent, 6, w - 6, h, (f) => 20 * Math.log10(this.eq7.mag(f)) + k[7], 30, true);
+        break;
+      }
+      case M_CABINET: {
+        // the cabinet's response with its mic, and its name
+        const cab = this.cab ?? (this.cab = new Cab(FS));
+        cab.set(Math.round(k[0]), k[1]);
+        const r = cab.mag(1000);
+        grid(ctx, 6, w - 6, h);
+        curve(ctx, accent, 6, w - 6, h, (f) => 20 * Math.log10(cab.mag(f) / r + 1e-6), 40);
+        label(ctx, CABINET_TYPES[Math.round(k[0])] ?? '', w - 6, h - 1);
         break;
       }
       case M_EQ: {

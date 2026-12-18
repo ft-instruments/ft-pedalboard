@@ -184,7 +184,7 @@ async function main(): Promise<void> {
   if (dropped[0] !== 'fuzz gate amp_plexi hall' || !dropped[1]) fail('dragging a component in did not work');
 
   // a footswitch by key: 2 = the second unit
-  await evaluate(`window.__pedalboard.loadRig('Solo Ridge')`);
+  await evaluate(`window.__pedalboard.loadRig('Satellite')`);
   await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))`);
   const sw = await evaluate(`[window.__pedalboard.values().s2on, document.querySelectorAll('#units .unit')[1].classList.contains('off')]`) as [number, boolean];
   console.log(`key 2 switched the second unit (glow) to ${sw[0]}, shown off: ${sw[1]}`);

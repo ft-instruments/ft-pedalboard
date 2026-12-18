@@ -95,6 +95,7 @@
                 <option value="demo:0">demo · strum</option>
                 <option value="demo:1">demo · riff</option>
                 <option value="demo:2">demo · lick</option>
+                <option value="demo:3">demo · lead test</option>
                 <option value="file">a file…</option>
               </select>
             </div>
@@ -102,6 +103,7 @@
           <div class="io">
             <span id="stats" class="muted"></span>
             <div class="live-only" id="live-row">
+              <button id="record" type="button" class="chip" title="record the dry input (before the rack) and download it as a WAV">rec DI</button>
               <select id="device" title="audio interface" aria-label="audio interface"></select>
               <select id="channel" title="which input the guitar is in" aria-label="input channel">
                 <option value="0">in 1</option>
@@ -146,7 +148,7 @@
               <div class="meter-col">
                 <div class="meter in" title="input level in volts at the rack (-60 to +6 dBV): a pickup peaks 0.1 to 1 V, the green band. Far below it with a real guitar? Check the interface level under this meter"><b class="zone" id="in-zone"></b><span id="in-meter"></span><em id="in-hold"></em><i id="in-clip"></i></div>
                 <small class="in-hint" id="in-hint" data-state="idle" aria-live="off">–</small>
-                <div class="live-only" id="iface-row"><select id="iface" title="interface level: where your interface reads a 1 V peak, in dBFS (the dot marks the usual −13 at minimum gain), so the amps see your guitar in volts. Most interfaces with their input gain at minimum read 1 V at about −13 dBFS; if you turn the interface's gain up, lower this by the same amount" aria-label="interface reference: 1 V peak reads at"></select></div>
+                <div class="live-only" id="iface-row"><select id="iface" title="interface level: where your interface reads a 1 V peak, in dBFS (the dot marks the usual −13 at minimum gain), so the amps see your guitar in volts. Most interfaces with their input gain at minimum read 1 V at about −13 dBFS; if you turn the interface's gain up, raise this (towards 0) by the same amount" aria-label="interface reference: 1 V peak reads at"></select></div>
               </div>
             </div>
             <div class="slot heat-slot" id="heat"></div>

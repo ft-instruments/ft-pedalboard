@@ -142,12 +142,12 @@ async function main(): Promise<void> {
   check(!!save && (save.payload.rigs as { name: string }[]).map((p) => p.name).join(',') === 'Mine,Check Rig', 'saving writes your rigs through the plugin');
 
   // 9. the host swaps the whole state to an edited session
-  await evaluate("window.__toPage({ type: 'state', values: { s1type: 5 }, preset: '*Solo Ridge', user: [], source: 'live', channel: 0, muted: true })");
+  await evaluate("window.__toPage({ type: 'state', values: { s1type: 5 }, preset: '*Satellite', user: [], source: 'live', channel: 0, muted: true })");
   await sleep(100);
-  check(await evaluate("document.querySelector('#rig-name').textContent") === 'Solo Ridge' && await evaluate("document.querySelector('#browse').classList.contains('edited')") === true, 'an edited session shows as edited, under its name');
+  check(await evaluate("document.querySelector('#rig-name').textContent") === 'Satellite' && await evaluate("document.querySelector('#browse').classList.contains('edited')") === true, 'an edited session shows as edited, under its name');
   check(await evaluate("document.querySelector('#tuner').classList.contains('muted')") === true, 'the tuner mute comes back');
 
-  await evaluate(`window.__toPage({ type: 'state', values: ${JSON.stringify({ s1type: 1, s2type: 3, s3type: 6, s4type: 11, s5type: 13 })}, preset: 'Solo Ridge', user: [], source: 'demo:0', channel: 0, muted: false })`);
+  await evaluate(`window.__toPage({ type: 'state', values: ${JSON.stringify({ s1type: 1, s2type: 3, s3type: 6, s4type: 11, s5type: 13 })}, preset: 'Satellite', user: [], source: 'demo:0', channel: 0, muted: false })`);
   await evaluate('window.scrollTo(0, 0); for (const e of document.querySelectorAll("*")) if (e.scrollTop) e.scrollTop = 0');
   await sleep(300);
   mkdirSync('out', { recursive: true });

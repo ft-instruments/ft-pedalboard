@@ -12,7 +12,11 @@ export type WorkletMessage =
   | { type: 'ir'; data: Float32Array | null }
   | { type: 'channel'; value: number }      // 0 left / input 1, 1 right / input 2, 2 both
   | { type: 'mute'; value: boolean }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'record'; on: boolean };
+
+/** The dry input, in chunks while recording (samples in digital full scale); `done` marks the last. */
+export interface WorkletDI { type: 'di'; data: Float32Array; done: boolean }
 
 /** Per-slot meters, NSLOTS long (stageHeat: STAGE_STRIDE per slot). */
 

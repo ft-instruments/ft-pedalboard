@@ -594,6 +594,32 @@ async function refreshDevices(): Promise<void> {
   if (devs.some((d) => d.id === device)) sel.value = device;
 }
 
+// ---- recording the dry input ------------------------------------------------------
+let recTimer = 0;
+async function toggleRecord(): Promise<void> {
+  if (!(board instanceof Board)) return;          // the plugin's host does the recording
+  const btn = $('record'), web = board;
+  if (recTimer) {
+    window.clearInterval(recTimer); recTimer = 0; btn.textContent = 'rec DI';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await web.stopRecording());
+    a.download = `ft-pedalboard-di-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.wav`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`saved ${a.download} to your downloads`, 6000);
+    return;
+  }
+  if (!web.running || source !== 'live') { toast('switch the power on and choose guitar in first'); return; }
+  web.record();
+  const t0 = Date.now();
+  const tick = () => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    btn.textContent = `stop · ${s} s`;
+    if (s >= 300 || !web.running || source !== 'live') void toggleRecord();
+  };
+  recTimer = window.setInterval(tick, 500); tick();
+}
+
 async function setSource(next: string): Promise<void> {
   const sel = $<HTMLSelectElement>('source');
   if (next === 'file') { $<HTMLInputElement>('file').click(); sel.value = source; return; }
@@ -860,6 +886,7 @@ function wireControls(): void {
   $('save-cancel').addEventListener('click', () => { $('savebar').hidden = true; });
   $('share').addEventListener('click', shareRig);
   $('export').addEventListener('click', () => downloadRig(toRig(values, rigName, rigTag)));
+  $('record').addEventListener('click', toggleRecord);
   $('import').addEventListener('click', () => $('rig-file').click());
   $<HTMLInputElement>('rig-file').addEventListener('change', async (e) => {
     const el = e.target as HTMLInputElement, f = el.files?.[0];
@@ -955,6 +982,7 @@ function initPlugin(p: PluginBoard): void {
   sel.querySelector<HTMLOptionElement>('option[value="live"]')!.textContent = 'track input';
   sel.querySelector('option[value="file"]')?.remove();
   $('device').remove();
+  $('record').remove();
   p.onState = (st) => {
     userRigs = st.user.map((r) => ({ name: r.name, values: cleanValues(r.values) }));
     buildRigList();

@@ -6,7 +6,7 @@ import { PedalboardEngine } from '../dsp/engine.ts';
 import { DemoGuitar } from '../dsp/demo.ts';
 import { NSLOTS } from '../dsp/params.ts';
 
-import { SRC_LIVE, SRC_DEMO, SRC_FILE, type WorkletMessage, type WorkletStats } from './protocol.ts';
+import { SRC_LIVE, SRC_DEMO, SRC_FILE, type WorkletMessage, type WorkletStats, type WorkletDI } from './protocol.ts';
 
 class PedalboardProcessor extends AudioWorkletProcessor {
   private engine = new PedalboardEngine(sampleRate);
@@ -24,6 +24,10 @@ class PedalboardProcessor extends AudioWorkletProcessor {
   private powL = 0; private powR = 0; private wL = 0.5;
   private slotPeak = new Float32Array(NSLOTS);
   private fresh = true;
+  /** Recording the dry input: what has not been posted yet. */
+  private recording = false;
+  private rec = new Float32Array(4096);
+  private recPos = 0;
 
   constructor() {
     super();
@@ -52,7 +56,18 @@ class PedalboardProcessor extends AudioWorkletProcessor {
       case 'channel': this.channel = m.value; break;
       case 'mute': e.muted = m.value; break;
       case 'reset': e.reset(); this.demo.reset(); break;
+      case 'record':
+        if (!m.on && this.recording) this.postDI(true);
+        this.recording = m.on; this.recPos = 0;
+        break;
     }
+  }
+
+  private postDI(done: boolean): void {
+    const data = this.rec.slice(0, this.recPos);
+    const msg: WorkletDI = { type: 'di', data, done };
+    this.port.postMessage(msg, [data.buffer]);
+    this.recPos = 0;
   }
 
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -87,6 +102,10 @@ class PedalboardProcessor extends AudioWorkletProcessor {
       this.demo.process(x, n);
     } else {
       x.fill(0, 0, n);
+    }
+    // the input as it arrives, before the engine sees it
+    if (this.recording && this.kind === SRC_LIVE) {
+      for (let i = 0; i < n; i++) { this.rec[this.recPos++] = x[i]; if (this.recPos === this.rec.length) this.postDI(false); }
     }
     const t0 = Date.now();
     this.engine.process(x, L, R, n);

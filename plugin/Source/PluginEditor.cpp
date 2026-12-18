@@ -158,7 +158,7 @@ void PedalboardEditor::onMessage(const juce::var& msg) {
     proc.setPresetName(msg["name"].toString());
   } else if (type == "source") {
     proc.sourceKind = (int)msg["kind"] == 0 ? 0 : 1;
-    proc.demoPattern = juce::jlimit(0, 2, (int)msg["pattern"]);
+    proc.demoPattern = juce::jlimit(0, 3, (int)msg["pattern"]);
   } else if (type == "channel") {
     proc.inputChannel = juce::jlimit(0, 2, (int)msg["value"]);
   } else if (type == "mute") {

@@ -75,6 +75,7 @@ public:
         case M_VIBE: vibe[c].reset(); break;
         case M_GTONE: gtone[c].reset(); break;
         case M_EQ: eq[c].reset(); break;
+        case M_CABINET: cab[c].reset(); break;
         default: break;
       }
     }
@@ -318,6 +319,17 @@ private:
     }
   }
 
+  /** The speaker of the cabinet unit right after slot `s` (the next unit in the rack, switched on), or -1 (engine.ts cabinetAfter). */
+  int cabinetAfter(int s) const {
+    for (int t = s + 1; t < NSLOTS; t++) {
+      const int base = SLOT_BASE + t * SLOT_STRIDE, type = (int)jsRound(values[base]);
+      if (type == M_NONE) continue;
+      if (type != M_CABINET || values[base + 1] < 0.5) return -1;
+      return (int)jsRound(fromNorm(MODULES[M_CABINET].knobs[0], values[base + 2]));
+    }
+    return -1;
+  }
+
   void module(int s, Slot& slot, float* L, float* R, int n, bool stereo, double heatMul, double srcR, double srcL) {
     const double* r = slot.real;
     const int chans = stereo ? 2 : 1;
@@ -328,9 +340,11 @@ private:
       const int o = legacy ? 1 : 0;
       const int voicing = legacy ? ampVoicingBase(slot.type) + (int)jsRound(r[0]) : slot.type - M_AMP_CLEAN;
       const int cab = (int)jsRound(r[o + 7]);
+      // with its own cabinet off, an amp straight into a cabinet unit has that unit's speaker as its load
+      const int load = cab > 0 ? cab - 1 : cabinetAfter(s);
       for (int c = 0; c < chans; c++) {
         float* x = c ? R : L;
-        slot.amp[c].process(x, n, voicing, r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5], r[o + 6], heatMul, cab - 1);
+        slot.amp[c].process(x, n, voicing, r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5], r[o + 6], heatMul, load);
         if (cab > 0) slot.cab[c].process(x, n, cab - 1, r[o + 8]);
         if (!legacy) {
           slot.cut[c].process(x, n, r[9], r[10]);
@@ -394,6 +408,15 @@ private:
           slot.drive[c].process(x, n, driveKind(slot.type), r[0], r[1], r[2] + 12, srcR, srcL);
         }
         heat = std::min(1.0, std::log2(1 + slot.drive[0].push) / 5); live = slot.drive[0].peakIn;
+        break;
+      }
+      case M_CABINET: {
+        const double g = dbToGain(r[2]);
+        for (int c = 0; c < chans; c++) {
+          float* x = c ? R : L;
+          slot.cab[c].process(x, n, (int)jsRound(r[0]), r[1]);
+          for (int i = 0; i < n; i++) x[i] = (float)(x[i] * g);
+        }
         break;
       }
       case M_EQ:

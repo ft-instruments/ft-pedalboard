@@ -128,7 +128,7 @@ if (mode === 'test') {
   // rack edits keep the rack packed and carry each unit's knobs with it
   {
     const ids = (v: ParamValues) => units(v).map((s) => MODULES[Math.round(v[slotTypeId(s)])].id).join(' ');
-    let v = rigValues(RIGS.find((r) => r.name === 'Solo Ridge')!);          // gate glow amp_plexi echo hall
+    let v = rigValues({ name: 't', tag: 'lead', rack: [{ m: 'gate' }, { m: 'glow' }, { m: 'amp_plexi' }, { m: 'echo', v: { time: 0.42 } }, { m: 'hall' }] });
     const echoTime = v[slotKnobId(3, 0)];
     v = moveUnit(v, 3, 0).values;                                           // echo first
     const moved = ids(v) === 'echo gate glow amp_plexi hall' && v[slotKnobId(0, 0)] === echoTime;
@@ -260,6 +260,15 @@ if (mode === 'test') {
       tops.push(hi.toFixed(0)); ok = ok && hi > 4500 && hi < 7500;
     }
     check(ok, `T23 4x12 / greenback / v30 cabinets fall 10 dB by ${tops.join(' / ')} Hz`);
+  }
+  {
+    // an amp with its cabinet off into a cabinet unit is the amp with that cabinet: the unit is its speaker load too
+    const on = rigValues({ name: 'a', tag: 'lead', rack: [{ m: 'amp_hot', v: { gain: 0.3, cab: 7, mic: 0.3 } }] });
+    const split = rigValues({ name: 'b', tag: 'lead', rack: [{ m: 'amp_hot', v: { gain: 0.3, cab: 0, mic: 0.3 } }, { m: 'cabinet', v: { cab: 6, mic: 0.3 } }] });
+    const a = render(on, 2, 3).L, b = render(split, 2, 3).L;
+    let e = 0, d = 0;
+    for (let i = 0; i < a.length; i++) { e += a[i] * a[i]; d += (a[i] - b[i]) ** 2; }
+    check(e > 0 && d <= e * 1e-10, `an amp into a cabinet unit equals the amp with that cabinet (${(10 * Math.log10(d / e + 1e-30)).toFixed(0)} dB)`);
   }
   {
     // T26-style: what folds back into the audio band from a tone made at 8x above it (the oversampler's rejection)
@@ -431,7 +440,7 @@ if (mode === 'test') {
   }
   // swapping modules while playing: no NaN, no jump bigger than the music's own
   {
-    const v = rigValues(RIGS.find((r) => r.name === 'Solo Ridge')!);
+    const v = rigValues({ name: 't', tag: 'lead', rack: [{ m: 'gate' }, { m: 'comp' }, { m: 'transparent' }, { m: 'glow' }, { m: 'amp_plexi' }, { m: 'eq' }, { m: 'echo' }, { m: 'hall' }] });
     let jump = 0;
     const { L, R } = render(v, 0, 6, (t, e) => {
       const k = Math.floor(t * 4);       // a swap every 250 ms, cycling slot 3 through the library
@@ -687,7 +696,7 @@ if (mode === 'test') {
     const s = stats(x, x);
     console.log(`DI ${DEMO_NAMES[pat].padEnd(6)} peak ${db(s.peak).toFixed(1).padStart(6)} dBFS  rms ${db(s.rms).toFixed(1).padStart(6)}`);
   }
-  console.log(`\n${'rig'.padEnd(18)} ${'tag'.padEnd(8)} ${DEMO_NAMES.map((d) => `${d} pk/rms`.padStart(15)).join('')}   x realtime`);
+  console.log(`\n${'rig'.padEnd(18)} ${'tag'.padEnd(8)} ${DEMO_NAMES.slice(0, 3).map((d) => `${d} pk/rms`.padStart(15)).join('')}   x realtime`);
   let totalMs = 0, totalS = 0;
   for (const rig of RIGS) {
     const cells: string[] = [];

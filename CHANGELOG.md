@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+- A *lead test* demo input (picking strengths, a run, a bend with vibrato, chords) and an *Ember Choir* lead rig.
+- *rec DI* in the browser: records the dry input and downloads it as a WAV.
+- *cabinet*: a speaker cabinet as a unit of its own, with every amp cabinet. After an amp whose own cabinet is off, its speaker is the amp's load.
+- Four heavy rigs: *Slag Heap* (fuzzy doom stack), *Thrash Wire* (brit 800 thrash), *Cinder Block* (scooped modern rhythm) and *Glass Cathedral* (post-metal with a long echo and hall).
+- Four clean and five crunch rigs, four heavy and three fuzz rigs after the chains of popular community Guitarix presets, and three ambient rigs.
+- Thirty lead rigs, replacing the old ones: twelve modelled on the chains of community Guitarix presets, *Ember Choir*, one for each of thirteen amps and *Copper Sunset*, plus a low-gain blues, an octave fuzz and an ambient lead. Gain comes mostly from drive pedals into a mild amp, with the top end left open and a light chorus.
+
+### Changed
+- The five older heavy rigs open their gate higher (−44 to −48 dB, was −50 to −58) and carry a low cut and high cut on the amp, so the guitar is harder to push into feedback.
+
 ## [0.1.0] - 2026-11-21
 
 First public release.
