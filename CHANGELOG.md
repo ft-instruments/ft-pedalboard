@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-27
+
+### Fixed
+
+- Windows: the plugin window was blank in hosts installed under Program Files (REAPER), because WebView2 had nowhere to write its data.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
@@ -33,5 +39,7 @@ First public release.
 - VST3, AU (macOS) and standalone builds for macOS (Apple silicon + Intel), Windows and Linux; every slot's module, switch and knobs are host parameters. The C++ engine is null-tested against the TypeScript engine.
 - No network connections of any kind.
 
-[Unreleased]: https://github.com/ft-instruments/ft-pedalboard/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ft-instruments/ft-pedalboard/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/ft-instruments/ft-pedalboard/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/ft-instruments/ft-pedalboard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ft-instruments/ft-pedalboard/releases/tag/v0.1.0
