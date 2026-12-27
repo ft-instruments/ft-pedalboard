@@ -40,12 +40,25 @@ juce::var floats(const float (&a)[N]) {
   return out;
 }
 
+// Windows: without this WebView2 keeps its data next to the host's .exe (in
+// Program Files, not writable) and the editor stays blank.
+juce::File webViewDataFolder() {
+ #if JUCE_WINDOWS
+  return juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
+      .getChildFile("FT").getChildFile(JucePlugin_Name).getChildFile("WebView2");
+ #else
+  return {};
+ #endif
+}
+
 } // namespace
 
 PedalboardEditor::PedalboardEditor(PedalboardProcessor& p)
   : AudioProcessorEditor(p), proc(p),
     web((webkitEnv(), juce::WebBrowserComponent::Options {})
           .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
+          .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2 {}
+                                       .withUserDataFolder(webViewDataFolder()))
           .withNativeIntegrationEnabled()
           .withKeepPageLoadedWhenBrowserIsHidden()
           .withResourceProvider([this](const juce::String& url) { return resource(url); })
